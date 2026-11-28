@@ -52,6 +52,9 @@ func (l *Ledger) QuoteCashOut(userID, marketID string, o Outcome, shares float64
 	if !m.Open {
 		return CashOutQuote{}, fmt.Errorf("market: market %q is closed", marketID)
 	}
+	if m.Expired() {
+		return CashOutQuote{}, fmt.Errorf("market: market %q expired at %s", marketID, m.ExpiresAt.Format(time.RFC3339))
+	}
 	if held := a.held(marketID, o); held < shares {
 		return CashOutQuote{}, fmt.Errorf("market: cannot cash out %.4g %s shares, position holds %.4g", shares, o, held)
 	}
@@ -91,6 +94,9 @@ func (l *Ledger) CashOut(userID, marketID string, o Outcome, shares float64) (*C
 	}
 	if !m.Open {
 		return nil, fmt.Errorf("market: market %q is closed", marketID)
+	}
+	if m.Expired() {
+		return nil, fmt.Errorf("market: market %q expired at %s", marketID, m.ExpiresAt.Format(time.RFC3339))
 	}
 	pos := a.Positions[marketID]
 	if pos == nil || pos.Shares(o) < shares {
@@ -141,6 +147,7 @@ func (l *Ledger) CashOut(userID, marketID string, o Outcome, shares float64) (*C
 		CashedAt:    time.Now().UTC(),
 	}
 	l.cashouts = append(l.cashouts, co)
+	l.feed.Publish(m.Tick())
 	return co, nil
 }
 

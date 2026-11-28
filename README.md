@@ -45,6 +45,20 @@ tracks the average price its shares were bought at, so a cash-out reports
 realized profit or loss against what was actually paid. `QuoteCashOut`
 prices a cash-out without moving anything.
 
+## Live prices and settlement
+
+`GET /markets/{id}/prices` streams the market's line as server-sent
+events: one JSON tick per line, starting with the current price, then a
+tick after every trade. The stream ends when the market settles, and the
+final tick carries the winner. Underneath, `PriceFeed` is a small pub/sub
+hub: each trade publishes a tick, and a slow watcher just misses a tick
+instead of holding up the market.
+
+A market can carry an expiry time (`Market.ExpiresAt`); once it passes,
+no more buys or cash-outs are allowed, and the market waits for
+settlement. `Ledger.Settle` resolves a market on YES or NO and pays $1
+per winning share into each holder's balance, closing out every position.
+
 ## Test it
 
 ```sh

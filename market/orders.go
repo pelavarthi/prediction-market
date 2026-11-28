@@ -74,19 +74,27 @@ type Account struct {
 // Ledger is where orders live: the accounts, the filled orders and
 // cash-outs, and the store the markets sit in. One mutex serializes order
 // placement, so the quote, the line move, and the balance debit happen as
-// one step and two buyers can never trade on the same stale price.
+// one step and two buyers can never trade on the same stale price. Every
+// trade also publishes a tick to the live price feed.
 type Ledger struct {
 	mu       sync.Mutex
 	store    *Store
 	accounts map[string]*Account
 	orders   []*Order
 	cashouts []*CashOut
+	feed     *PriceFeed
 	nextID   int
 }
 
 // NewLedger returns an empty ledger over the given store.
 func NewLedger(store *Store) *Ledger {
-	return &Ledger{store: store, accounts: make(map[string]*Account)}
+	return &Ledger{store: store, accounts: make(map[string]*Account), feed: NewPriceFeed()}
+}
+
+// Feed returns the ledger's live price feed: one tick per trade, plus a
+// final tick when a market settles.
+func (l *Ledger) Feed() *PriceFeed {
+	return l.feed
 }
 
 // CreateAccount opens an account with a starting balance. The opening
@@ -154,6 +162,9 @@ func (l *Ledger) PlaceBuy(userID, marketID string, o Outcome, shares float64) (*
 	if !m.Open {
 		return nil, fmt.Errorf("market: market %q is closed", marketID)
 	}
+	if m.Expired() {
+		return nil, fmt.Errorf("market: market %q expired at %s", marketID, m.ExpiresAt.Format(time.RFC3339))
+	}
 	q, err := m.QuoteBuy(o, shares)
 	if err != nil {
 		return nil, err
@@ -208,6 +219,7 @@ func (l *Ledger) PlaceBuy(userID, marketID string, o Outcome, shares float64) (*
 		pos.No += shares
 	}
 	l.orders = append(l.orders, order)
+	l.feed.Publish(m.Tick())
 	return order, nil
 }
 

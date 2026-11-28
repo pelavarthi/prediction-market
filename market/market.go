@@ -28,6 +28,9 @@ type Market struct {
 	QYes      float64 // YES shares outstanding
 	QNo       float64 // NO shares outstanding
 	Open      bool
+	ExpiresAt time.Time // zero means the market never expires
+	Resolved  bool      // true once the market has settled
+	Winner    Outcome   // set once the market settles
 	CreatedAt time.Time
 }
 
@@ -46,6 +49,45 @@ func NewMarket(id, question string, b float64) (*Market, error) {
 		Open:      true,
 		CreatedAt: time.Now().UTC(),
 	}, nil
+}
+
+// Expired reports whether the market has passed its expiry time. A market
+// with no expiry never expires. Trading stops at expiry; the market then
+// waits for settlement.
+func (m *Market) Expired() bool {
+	return !m.ExpiresAt.IsZero() && time.Now().UTC().After(m.ExpiresAt)
+}
+
+// Settle resolves the market on the winning outcome and closes it. Once
+// settled the market never trades again; paying out the winners is the
+// ledger's job.
+func (m *Market) Settle(winner Outcome) error {
+	switch winner {
+	case Yes, No:
+	default:
+		return fmt.Errorf("market: unknown outcome %q", winner)
+	}
+	if m.Resolved {
+		return fmt.Errorf("market: market %q already settled on %s", m.ID, m.Winner)
+	}
+	m.Resolved = true
+	m.Winner = winner
+	m.Open = false
+	return nil
+}
+
+// Tick snapshots the market's current prices for the live feed.
+func (m *Market) Tick() PriceTick {
+	return PriceTick{
+		MarketID: m.ID,
+		PriceYes: m.priceYes(),
+		PriceNo:  1 - m.priceYes(),
+		QYes:     m.QYes,
+		QNo:      m.QNo,
+		Resolved: m.Resolved,
+		Winner:   m.Winner,
+		At:       time.Now().UTC(),
+	}
 }
 
 // Price returns the current price of an outcome, between 0 and 1.
