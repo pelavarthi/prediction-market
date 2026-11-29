@@ -22,16 +22,16 @@ const (
 // shares are outstanding (QYes, QNo) and a liquidity parameter b, and the
 // price of each side is the softmax of the quantities.
 type Market struct {
-	ID        string
-	Question  string
-	B         float64 // liquidity: small b moves the line fast, large b moves it slowly
-	QYes      float64 // YES shares outstanding
-	QNo       float64 // NO shares outstanding
-	Open      bool
-	ExpiresAt time.Time // zero means the market never expires
-	Resolved  bool      // true once the market has settled
-	Winner    Outcome   // set once the market settles
-	CreatedAt time.Time
+	ID        string    `json:"id"`
+	Question  string    `json:"question"`
+	B         float64   `json:"b"`     // liquidity: small b moves the line fast, large b moves it slowly
+	QYes      float64   `json:"q_yes"` // YES shares outstanding
+	QNo       float64   `json:"q_no"`  // NO shares outstanding
+	Open      bool      `json:"open"`
+	ExpiresAt time.Time `json:"expires_at,omitempty"` // zero means the market never expires
+	Resolved  bool      `json:"resolved"`             // true once the market has settled
+	Winner    Outcome   `json:"winner,omitempty"`     // set once the market settles
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // NewMarket validates its inputs and returns a market priced 50/50.

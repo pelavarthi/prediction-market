@@ -7,31 +7,31 @@ import (
 
 // CashOut is one sale of shares back to the market maker.
 type CashOut struct {
-	ID          string
-	UserID      string
-	MarketID    string
-	Outcome     Outcome
-	Shares      float64
-	Proceeds    float64 // what the market maker paid, before the fee
-	Fee         float64 // FeeRate * Proceeds
-	Net         float64 // Proceeds - Fee: what landed in the balance
-	AvgPrice    float64 // Proceeds / Shares: what each share sold for
-	PriceAfter  float64 // price of the outcome once the sale moved the line
-	CostBasis   float64 // what those shares originally cost, before fees
-	RealizedPnL float64 // Proceeds - CostBasis: profit or loss, before fees
-	CashedAt    time.Time
+	ID          string    `json:"id"`
+	UserID      string    `json:"user_id"`
+	MarketID    string    `json:"market_id"`
+	Outcome     Outcome   `json:"outcome"`
+	Shares      float64   `json:"shares"`
+	Proceeds    float64   `json:"proceeds"`     // what the market maker paid, before the fee
+	Fee         float64   `json:"fee"`          // FeeRate * Proceeds
+	Net         float64   `json:"net"`          // Proceeds - Fee: what landed in the balance
+	AvgPrice    float64   `json:"avg_price"`    // Proceeds / Shares: what each share sold for
+	PriceAfter  float64   `json:"price_after"`  // price of the outcome once the sale moved the line
+	CostBasis   float64   `json:"cost_basis"`   // what those shares originally cost, before fees
+	RealizedPnL float64   `json:"realized_pnl"` // Proceeds - CostBasis: profit or loss, before fees
+	CashedAt    time.Time `json:"cashed_at"`
 }
 
 // CashOutQuote is the price of a cash-out that has not happened yet: the
 // proceeds, the fee, and what would land in the balance.
 type CashOutQuote struct {
-	Outcome    Outcome
-	Shares     float64
-	Proceeds   float64
-	Fee        float64
-	Net        float64
-	AvgPrice   float64
-	PriceAfter float64
+	Outcome    Outcome `json:"outcome"`
+	Shares     float64 `json:"shares"`
+	Proceeds   float64 `json:"proceeds"`
+	Fee        float64 `json:"fee"`
+	Net        float64 `json:"net"`
+	AvgPrice   float64 `json:"avg_price"`
+	PriceAfter float64 `json:"price_after"`
 }
 
 // QuoteCashOut prices selling shares back to the market maker without

@@ -9,14 +9,14 @@ import (
 // quantities behind them. The feed sends one after every trade, and a final
 // one when the market settles.
 type PriceTick struct {
-	MarketID string
-	PriceYes float64
-	PriceNo  float64
-	QYes     float64
-	QNo      float64
-	Resolved bool
-	Winner   Outcome `json:",omitempty"`
-	At       time.Time
+	MarketID string    `json:"market_id"`
+	PriceYes float64   `json:"price_yes"`
+	PriceNo  float64   `json:"price_no"`
+	QYes     float64   `json:"q_yes"`
+	QNo      float64   `json:"q_no"`
+	Resolved bool      `json:"resolved"`
+	Winner   Outcome   `json:"winner,omitempty"`
+	At       time.Time `json:"at"`
 }
 
 // PriceFeed is a tiny pub/sub hub for live prices. Watchers subscribe to

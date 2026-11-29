@@ -11,11 +11,11 @@ const PayoutPerShare = 1.0
 // Settlement is the record of a resolved market: who won and what each
 // holder of the winning side was paid.
 type Settlement struct {
-	MarketID  string
-	Winner    Outcome
-	Payouts   map[string]float64 // userID -> dollars paid
-	Total     float64
-	SettledAt time.Time
+	MarketID  string             `json:"market_id"`
+	Winner    Outcome            `json:"winner"`
+	Payouts   map[string]float64 `json:"payouts"` // userID -> dollars paid
+	Total     float64            `json:"total"`
+	SettledAt time.Time          `json:"settled_at"`
 }
 
 // Settle resolves a market and pays out $1 per winning share. Losing shares

@@ -3,23 +3,35 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/pelavarthi/prediction-market/market"
 )
 
 func main() {
+	addr := flag.String("addr", ":8080", "address to listen on")
+	dataPath := flag.String("data", "data/book.json", "snapshot file for the book")
+	flag.Parse()
+
 	store := market.NewStore()
-	seed(store)
 	ledger := market.NewLedger(store)
+	// Pick up where the last run left off, if a snapshot exists. A fresh
+	// start seeds one example market instead.
+	if _, err := os.Stat(*dataPath); err == nil {
+		if err := ledger.Load(*dataPath); err != nil {
+			log.Fatalf("load snapshot: %v", err)
+		}
+		log.Printf("loaded book from %s (%d markets)", *dataPath, len(store.List()))
+	} else {
+		seed(store)
+	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", healthHandler)
-	mux.HandleFunc("/markets/{id}/prices", pricesHandler(store, ledger.Feed()))
-
-	log.Println("prediction market listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	srv := newServer(store, ledger, *dataPath)
+	log.Printf("prediction market listening on %s", *addr)
+	log.Fatal(http.ListenAndServe(*addr, srv.routes()))
 }
 
 // seed loads one example market so the server has something to price.

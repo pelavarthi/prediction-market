@@ -13,28 +13,28 @@ const FeeRate = 0.01
 
 // Order is one filled buy against the market maker.
 type Order struct {
-	ID         string
-	UserID     string
-	MarketID   string
-	Outcome    Outcome
-	Shares     float64
-	Cost       float64 // what the market maker charged, before the fee
-	Fee        float64 // FeeRate * Cost
-	Total      float64 // Cost + Fee: what left the buyer's balance
-	AvgPrice   float64 // Cost / Shares: what each share worked out at
-	PriceAfter float64 // price of the outcome once the trade moved the line
-	PlacedAt   time.Time
+	ID         string    `json:"id"`
+	UserID     string    `json:"user_id"`
+	MarketID   string    `json:"market_id"`
+	Outcome    Outcome   `json:"outcome"`
+	Shares     float64   `json:"shares"`
+	Cost       float64   `json:"cost"`        // what the market maker charged, before the fee
+	Fee        float64   `json:"fee"`         // FeeRate * Cost
+	Total      float64   `json:"total"`       // Cost + Fee: what left the buyer's balance
+	AvgPrice   float64   `json:"avg_price"`   // Cost / Shares: what each share worked out at
+	PriceAfter float64   `json:"price_after"` // price of the outcome once the trade moved the line
+	PlacedAt   time.Time `json:"placed_at"`
 }
 
 // Position is one user's holding in one market. AvgCostYes and AvgCostNo
 // are the average price paid per share on each side, before fees — the
 // cost basis a cash-out measures profit against.
 type Position struct {
-	MarketID   string
-	Yes        float64
-	No         float64
-	AvgCostYes float64
-	AvgCostNo  float64
+	MarketID   string  `json:"market_id"`
+	Yes        float64 `json:"yes"`
+	No         float64 `json:"no"`
+	AvgCostYes float64 `json:"avg_cost_yes"`
+	AvgCostNo  float64 `json:"avg_cost_no"`
 }
 
 // Shares returns the holding on one side of the market.
@@ -56,19 +56,19 @@ func (p Position) AvgCost(o Outcome) float64 {
 // Entry is one line in a user's balance ledger: every credit and debit, so
 // the balance can always be rebuilt by summing the entries.
 type Entry struct {
-	Kind         string  // "deposit", "buy", "cashout", "fee"
-	Amount       float64 // signed: deposits and cash-outs positive, buys and fees negative
-	BalanceAfter float64 // balance right after this entry
-	At           time.Time
+	Kind         string    `json:"kind"`          // "deposit", "buy", "cashout", "fee"
+	Amount       float64   `json:"amount"`        // signed: deposits and cash-outs positive, buys and fees negative
+	BalanceAfter float64   `json:"balance_after"` // balance right after this entry
+	At           time.Time `json:"at"`
 }
 
 // Account is one trader: a cash balance, a position per market, and the
 // ledger of every balance change.
 type Account struct {
-	UserID    string
-	Balance   float64
-	Positions map[string]*Position // keyed by market ID
-	Ledger    []Entry
+	UserID    string               `json:"user_id"`
+	Balance   float64              `json:"balance"`
+	Positions map[string]*Position `json:"positions"` // keyed by market ID
+	Ledger    []Entry              `json:"ledger"`
 }
 
 // Ledger is where orders live: the accounts, the filled orders and
@@ -82,13 +82,14 @@ type Ledger struct {
 	accounts map[string]*Account
 	orders   []*Order
 	cashouts []*CashOut
+	limits   map[string]float64 // userID -> max exposure, set with SetExposureLimit
 	feed     *PriceFeed
 	nextID   int
 }
 
 // NewLedger returns an empty ledger over the given store.
 func NewLedger(store *Store) *Ledger {
-	return &Ledger{store: store, accounts: make(map[string]*Account), feed: NewPriceFeed()}
+	return &Ledger{store: store, accounts: make(map[string]*Account), limits: make(map[string]float64), feed: NewPriceFeed()}
 }
 
 // Feed returns the ledger's live price feed: one tick per trade, plus a
@@ -178,6 +179,9 @@ func (l *Ledger) PlaceBuy(userID, marketID string, o Outcome, shares float64) (*
 	total := q.Cost + fee
 	if total > a.Balance {
 		return nil, fmt.Errorf("market: insufficient funds: buy costs %.2f (%.2f + %.2f fee), balance is %.2f", total, q.Cost, fee, a.Balance)
+	}
+	if err := l.checkExposure(a, q.Cost); err != nil {
+		return nil, err
 	}
 	if _, err := m.Buy(o, shares); err != nil {
 		return nil, err // unreachable: the quote above already validated
