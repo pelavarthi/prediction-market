@@ -37,6 +37,7 @@ commands:
   markets                        list all markets
   market <id>                    show one market
   signup -user <id> -balance <n> open an account
+  user <id>                      show an account, exposure, and limit
   deposit -user <id> -amount <n> add funds
   buy -user <id> -market <id> -outcome YES|NO -shares <n>
   cashout -user <id> -market <id> -outcome YES|NO -shares <n>
@@ -59,6 +60,11 @@ func (c *client) run(cmd string, args []string) error {
 			return fmt.Errorf("market needs one id")
 		}
 		return c.get("/markets/" + args[0])
+	case "user":
+		if len(args) != 1 {
+			return fmt.Errorf("user needs one id")
+		}
+		return c.get("/users/" + args[0])
 	case "signup":
 		fs := flag.NewFlagSet("signup", flag.ContinueOnError)
 		user := fs.String("user", "", "user id")
